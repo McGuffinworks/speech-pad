@@ -1,0 +1,4 @@
+This is the SHA-256 of a sentence only the creator of this project knows.
+If they ever publish the sentence, anyone can check it: printf '%s' 'SENTENCE' | sha256sum
+
+fcf36000ca476a8dbed2d38f66157996c655ab222f42d55b8d5e2386c0826a88

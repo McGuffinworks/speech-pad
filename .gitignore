@@ -1,0 +1,6 @@
+models/
+.venv*/
+__pycache__/
+*.log
+*.bak*
+MACHINE.md

@@ -1,0 +1,1500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speech pad</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12161b; color: #e8eef4; font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 420px; margin: 0 auto; padding: 16px 16px 28px; }
+  h1 { font-size: 17px; font-weight: 620; margin: 0; }
+  .backlog { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid #31404d; background: #161c23; font-size: 13px; color: #93a4b5; }
+  .backlog b { color: #e6edf3; font-size: 15px; }
+  .backlog.some { border-color: #7fd49a; }
+  .backlog.many { border-color: #ff8a65; background: #2a1c18; color: #ffcbb8; }
+  .backlog button { padding: 2px 10px; font-size: 12px; }
+  .sub { color: #93a4b5; font-size: 12px; margin: 4px 0 14px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button.rec {
+    width: 100%; height: 68px; border: 0; border-radius: 16px;
+    background: #243044; font-size: 17px; font-weight: 600;
+  }
+  button.rec.on { background: #9f2d22; }
+  button.rec:disabled { opacity: 0.55; cursor: wait; }
+  .meter { margin-top: 10px; }
+  .meter-label {
+    display: flex; justify-content: space-between;
+    color: #93a4b5; font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+  .meter-track {
+    height: 10px; margin-top: 6px; border-radius: 99px; background: #31404d; overflow: hidden;
+  }
+  .meter-fill { height: 100%; width: 0; border-radius: 99px; background: #8ec5ff; }
+  .meter-fill.hot { background: #ffb4a8; }
+  .lang, .row { display: flex; gap: 8px; margin-top: 10px; }
+  .lang button, .row button, #clips button {
+    flex: 1; min-height: 36px; border-radius: 9px; border: 1px solid #31404d; background: #1b222b;
+  }
+  .lang button.on { border-color: #8ec5ff; color: #d7ebff; }
+  .target { margin-top: 12px; padding: 10px; border-radius: 14px; background: #161c23; border: 1px solid #31404d; }
+  .target-head { display: flex; justify-content: space-between; align-items: center; color: #93a4b5; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  .tiles { display: flex; gap: 8px; margin-top: 8px; }
+  .tile { flex: 1; position: relative; padding: 10px 10px 8px; border-radius: 11px; border: 2px solid #31404d; background: #1b222b; text-align: left; opacity: .55; transition: all .15s; }
+  .tile .name { font-size: 17px; font-weight: 650; }
+  .tile .key { font-size: 11px; color: #93a4b5; font-family: ui-monospace, monospace; }
+  .tile .state { position: absolute; top: 8px; right: 10px; font-size: 10px; letter-spacing: .06em; color: #93a4b5; display: none; }
+  .tile.sel .state { display: block; }
+  .tile.sel { opacity: 1; }
+  .tile.sel .state::before { content: "● "; }
+  .tile.grok.sel { border-color: #e8eef4; background: #262d36; box-shadow: 0 0 0 3px #e8eef422; }
+  .tile.claude.sel { border-color: #d97757; background: #2d2220; box-shadow: 0 0 0 3px #d9775733; }
+  .tile.claude.sel .state { color: #f0a58a; }
+  .switch { border: 1px solid #31404d; background: #1b222b; border-radius: 99px; padding: 3px 10px; font-size: 11px; color: #93a4b5; }
+  .switch.on { border-color: #7fd49a; color: #b9f0c9; background: #1c2b22; }
+  textarea.live { border-color: #8ec5ff; box-shadow: 0 0 0 3px #8ec5ff22; }
+  .livetag { color: #8ec5ff; font-size: 11px; margin-top: 4px; min-height: 15px; }
+  textarea {
+    width: 100%; min-height: 150px; box-sizing: border-box; margin-top: 12px;
+    border-radius: 12px; border: 1px solid #31404d; background: #1b222b; color: inherit;
+    padding: 12px; font: 16px/1.45 inherit; resize: vertical;
+  }
+  .deck {
+    margin-top: 14px; padding: 14px; border-radius: 16px;
+    background: #1b222b; border: 1px solid #31404d;
+  }
+  .transport { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 12px; }
+  .times { margin-top: 10px; }
+  button.play {
+    width: 58px; height: 58px; flex: none; border: 0; border-radius: 50%;
+    background: #d7ebff; color: #12161b; font-size: 18px; font-weight: 700;
+  }
+  button.nudge {
+    width: 52px; height: 36px; flex: none; border-radius: 9px;
+    border: 1px solid #31404d; background: #243044;
+  }
+  button.play:disabled, button.nudge:disabled { opacity: 0.4; cursor: default; }
+  .title { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .job { margin-top: 10px; }
+  .job-label { color: #93a4b5; font-size: 12px; }
+  .job-track { height: 8px; margin-top: 6px; border-radius: 99px; background: #31404d; overflow: hidden; }
+  .job-fill { height: 100%; width: 0; border-radius: 99px; background: #8ec5ff; }
+  .job.busy .job-fill { width: 32%; animation: job-slide 1.1s ease-in-out infinite; }
+  @keyframes job-slide { 0% { margin-left: 0; } 50% { margin-left: 68%; } 100% { margin-left: 0; } }
+  .times {
+    display: flex; justify-content: space-between;
+    color: #93a4b5; font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+  .deck input[type="range"] { width: 100%; margin: 12px 0 0; accent-color: #8ec5ff; }
+  .vol { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: #93a4b5; font-size: 12px; }
+  .vol input { margin: 0; flex: 1; width: auto; min-width: 0; }
+  .save { margin-left: auto; color: #8ec5ff; font-size: 13px; }
+  audio { position: absolute; width: 0; height: 0; opacity: 0; }
+  .hint { min-height: 3.2em; color: #93a4b5; font-size: 12px; margin-top: 10px; }
+  .hint.bad { color: #ffb4a8; font-size: 16px; font-weight: 650; }
+  #clips { margin-top: 8px; }
+  .clip-row { display: flex; gap: 6px; margin-top: 6px; }
+  .ans-list { max-height: 118px; overflow-y: auto; padding-right: 4px; }   /* about 3 rows, then scroll */
+  #clips button.text {
+    display: block; width: auto; flex: 1; min-width: 0; text-align: left; margin: 0; padding: 8px 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #clips button.drop { width: auto; flex: none; margin: 0; color: #ffb4a8; }
+  .answer-head { margin: 10px 0 4px; font-size: 13px; opacity: .7; }
+  .answer { position: relative; min-height: 60px; max-height: 220px; overflow-y: auto; padding: 10px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); line-height: 1.6; font-size: 16px; }
+  .answer .muted { opacity: .5; }
+  .answer .w { border-radius: 4px; padding: 0 1px; transition: background .08s; }
+  .answer .w.said { opacity: .55; }
+  .answer .w.now { background: #ffd54a; color: #111; opacity: 1; }
+  #rate { padding: 2px 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Speech pad</h1>
+  <p style="margin:-4px 0 8px;font-size:12px;opacity:.7">Created by <a style="color:inherit" href="https://github.com/McGuffinworks" target="_blank" rel="noopener">McGuffin</a></p>
+  <div id="backlog" class="backlog" aria-live="polite"><span>🔊 Replies waiting: <b id="bl-n">0</b></span><span id="bl-state"></span>
+    <button id="bl-skip" type="button" title="Skip the reply that is playing">⏭ Skip</button>
+    <button id="bl-clear" type="button" title="Drop every waiting reply">Clear backlog</button></div>
+  <p class="sub">One recording, any agent. With this tab in front, tap the right Shift by itself to start or stop. The left Shift only types capitals. Once a clip exists, Space pauses or resumes it, like a video. Space still types a space when the cursor is in the text box.</p>
+  <button class="rec" id="rec" type="button">Record</button>
+  <div id="meter" class="meter" hidden>
+    <div class="meter-label"><span>Microphone</span><span id="meter-word">quiet</span></div>
+    <div id="meter-track" class="meter-track" role="meter" aria-label="Microphone level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="meter-fill" class="meter-fill"></div>
+    </div>
+  </div>
+  <div class="lang">
+    <button id="en" class="on" type="button">English</button>
+    <button id="es" type="button">Español</button>
+  </div>
+  <section class="target" aria-label="Send target">
+    <div class="target-head"><span>Send to</span>
+      <button id="grokmode" class="switch" type="button" title="When on: Enter starts recording, Enter again stops and sends to the selected target">Enter-to-send: off</button>
+      <button id="callbtn" class="switch" type="button" title="Caps Lock: hands-free call on/off with whoever is selected. Hold + to talk, let go to send.">📞 Call: off (Caps Lock)</button>
+      <button id="retrybtn" class="switch" type="button" hidden title="Transcribe the last failed recording again">↻ Retry last take</button>
+      <button id="pausebtn" class="switch" type="button" title="How long a pause sends your words in call mode.">⏱ Pause: 3.5 s</button>
+      <button id="diarbtn" class="switch" type="button" title="Label who said what (Speaker 1, Speaker 2…) after each take. Off = solo, fastest.">👥 Who's talking: off</button>
+      <button id="alwaysbtn" class="switch" type="button" hidden title="Show 'Speaker 1:' even when only one voice was heard.">Label solo too: off</button></div>
+    <div class="tiles">
+      <button id="t-grok" class="tile grok" type="button"><span class="state">SELECTED</span><div class="name">Grok</div><div class="key">Shift + 1 · answer is spoken</div></button>
+      <button id="t-claude" class="tile claude" type="button"><span class="state">SELECTED</span><div class="name">Claude</div><div class="key">Shift + 2 · answer is spoken</div></button>
+    </div>
+  </section>
+  <textarea id="text" spellcheck="false" placeholder="Your words land here. Edit them, then copy."></textarea>
+  <div class="livetag" id="livetag"></div>
+  <div class="answer-head">Answer</div>
+  <div id="answer" class="answer" aria-live="polite"><span class="muted">The spoken answer shows here, word by word.</span></div>
+  <div id="replies"></div>
+  <div class="row">
+    <button id="copy" type="button">Copy</button>
+    <button id="speak" type="button">Speak</button>
+    <button id="clear" type="button">Clear</button>
+  </div>
+  <div class="row">
+    <button type="button" data-agent="Grok">Copy for Grok</button>
+    <button type="button" data-agent="Claude">Copy for Claude</button>
+    <button type="button" data-agent="Codex">Copy for Codex</button>
+  </div>
+  <div class="row">
+    <button id="qskip" type="button">Skip reply</button>
+    <button id="qclear" type="button">Clear queue</button>
+    <button id="sttload" type="button" title="Load Whisper on the NPU now so the next recording transcribes at once">Preload Whisper</button>
+  </div>
+  <div class="hint" id="qline">Replies waiting: 0</div>
+  <section class="deck" aria-label="Player">
+    <div class="title" id="track-title">No recording yet</div>
+    <div id="job" class="job" hidden>
+      <div class="job-label" id="job-label">Making the recording</div>
+      <div class="job-track" id="job-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="job-fill" class="job-fill"></div>
+      </div>
+    </div>
+    <div class="times"><span id="elapsed">0:00</span><span id="total">0:00</span></div>
+    <input id="seek" type="range" min="0" max="1000" value="0" disabled aria-label="Position">
+    <div class="transport">
+      <button id="prevr" class="nudge" type="button" title="Previous reply (from the start if more than 3 s in)">⏮</button>
+      <button id="back" class="nudge" type="button" disabled>−5s</button>
+      <button id="play" class="play" type="button" disabled aria-label="Play">▶</button>
+      <button id="fwd" class="nudge" type="button" disabled>+5s</button>
+      <button id="nextr" class="nudge" type="button" title="Next reply (skips this one)">⏭</button>
+    </div>
+    <div class="vol">
+      <span>Speed</span>
+      <select id="rate" aria-label="Playback speed"><option>0.8</option><option>0.9</option><option selected>1</option><option>1.15</option><option>1.25</option><option>1.5</option><option>1.75</option><option>2</option></select>
+      <span>Volume</span>
+      <input id="volume" type="range" min="0" max="100" value="100" aria-label="Volume">
+      <a id="save" class="save" href="/api/clip.mp3" download="speech-pad.mp3" hidden>Save MP3</a>
+    </div>
+  </section>
+  <audio id="player" preload="metadata"></audio>
+  <div class="hint" id="hint">The microphone stays off until you press Record.</div>
+  <div id="clips"></div>
+</main>
+<details id="padhelp" style="margin:24px auto;max-width:900px;padding:12px 16px;border:1px solid #8884;border-radius:10px;line-height:1.5">
+<summary style="cursor:pointer;font-weight:600">❓ What every button and key does</summary>
+<h4>Talking</h4>
+<ul>
+<li><b>Record</b>: start recording; press again to stop and transcribe on the NPU. The text lands in the box and is copied.</li>
+<li><b>English / Español</b>: language for transcribing and for the spoken voice.</li>
+<li><b>📞 Call (Caps Lock)</b>: hands-free conversation with whoever is selected (1 = Grok, 2 = Claude). The Caps Lock light on means the call is on. Just talk; a pause sends it. Replies wait until you finish.</li>
+<li><b>👥 Who's talking</b>: when on, each take shows who said what ("Speaker 1: …", one line per speaker turn), in the box and in what is sent. Numbers stay the same for the whole call and are forgotten when you hang up. One voice only = plain text, unless <b>Label solo too</b> is on. Off = as fast as before.</li>
+<li><b>⏱ Pause</b>: how long you must be quiet before a call turn is sent: 1.5, 3.5, 5 or 8 s (click to cycle; remembered).</li>
+<li><b>↻ Retry last take</b>: only appears when a transcription failed; your recording was kept, so this tries it again.</li>
+<li><b>Enter</b> (no call): while recording or paused → stop and <b>send</b>. Not recording: text in the box → <b>send</b> it; empty box → start live transcription. <b>Shift+Enter</b> = new line. Goes to the chosen target (1 = Grok, 2 = Claude).</li>
+<li><b>Preload Whisper</b>: loads speech-to-text on the NPU now, so the first recording is instant.</li>
+</ul>
+<h4>The text box</h4>
+<ul>
+<li><b>Copy</b>: copy the text for any app. <b>Copy for Claude / Codex</b>: copy it labelled for that agent. <b>Copy for Grok</b>: sends it straight to Grok.</li>
+<li><b>Speak</b>: read the box aloud. <b>Clear</b>: empty the box and stop any playback.</li>
+</ul>
+<h4>Replies (the player)</h4>
+<ul>
+<li><b>Earlier answers</b>: under the answer, the last 5 replies (newest first; older ones are deleted automatically; about 3 show, scroll for the rest): click to show the text, ▶ Play, Copy. <b>Clear answers</b> empties the list. Kept in this tab only; a reload empties it.</li>
+<li><b>⏮ / ⏭</b> in the player, like YouTube: ⏮ = start this reply again (if more than 3 s in), else the previous reply (the last 10 are kept in this tab); ⏭ = next reply. The bar at the top shows how many replies are waiting (orange at 3 or more) with Skip and Clear backlog.</li>
+<li><b>Skip reply</b>: stop this reply and go to the next. <b>Clear queue</b>: stop and drop all waiting replies.</li>
+<li><b>▶ / −5s / +5s</b>, the position bar, <b>Speed</b> and <b>Volume</b> work as in any player. <b>Save MP3</b> downloads the last spoken clip.</li>
+</ul>
+<h4>Keys (outside the text box)</h4>
+<ul>
+<li><b>Caps Lock</b>: call on/off. <b>Ç</b>: interrupt; stops my reply, drops the rest, and listens to you.</li>
+<li><b>Right Shift</b> (tap alone, no call): start live transcription → Shift <b>pauses</b> → Shift <b>resumes</b> the same take. It never sends. <b>In a call</b>, Right Shift or Enter = send now.</li>
+<li><b>Space</b>: pause / resume the reply. <b>1</b> = send to Grok, <b>2</b> = send to Claude (also turns on Enter-to-send).</li>
+</ul>
+<h4>Safety built in</h4>
+<ul>
+<li>A call turn is sent after 10 minutes of talking; a recording with no speech is dropped after 30 s.</li>
+<li>From 90 °C the voice slows slightly between sentences; at 100 °C it pauses until the chip cools.</li>
+<li>Whisper loops ("pink, pink, pink…") are cut to two copies. Start/stop from a terminal: <code>speechpad</code>, <code>speechpad status</code>, <code>speechpad restart</code>, <code>speechpad stop</code>.</li>
+</ul>
+</details>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let lang = "en";
+let rec = null;
+let chunks = [];
+let lastTake = null;
+let recPrefix = "";   // text already in the box when a recording starts (e.g. a pasted link): kept, speech is added after it
+// The take's speech sits between recBefore and recAfter. Anything typed/pasted around it during the take
+// (e.g. a link pasted while paused) is picked up on the next write and kept; speech never overwrites it.
+let recBefore = "", recAfter = "", recSpoken = "";
+function reconcileBox() {   // pick up the user's edits around the speech; true if text now follows the speech
+  const cur = $("text").value;
+  if (cur !== recBefore + recSpoken + recAfter) {          // the user changed the box since our last write
+    const i = recSpoken ? cur.indexOf(recSpoken) : -1;
+    if (i >= 0) { recBefore = cur.slice(0, i); recAfter = cur.slice(i + recSpoken.length); }
+    else { recBefore = cur.trim() ? cur.replace(/\s*$/, "\n") : ""; recAfter = ""; }
+    if (recAfter && !/^\s/.test(recAfter)) recAfter = " " + recAfter;
+  }
+  return !!(recSpoken && recAfter.trim());
+}
+function writeSpeech(spoken) {
+  const box = $("text");
+  reconcileBox();
+  recSpoken = spoken;
+  box.value = recBefore + spoken + recAfter;
+}
+let recording = false;
+let meterCtx = null;
+let meterFrame = 0;
+let meterLevel = 0;
+// Voice detector: speech = louder than the learned background AND energy mostly in the voice band (250-3500 Hz).
+// Steady fan/hum raises the background floor instead of counting as speech.
+let callHeard = false, meterVoice = false, noiseFloor = 0.01, voiceHold = 0;
+let busy = false;
+const clips = [];
+
+let holdError = false;
+let hintUntil = 0;
+let loadedClip = "";
+let primed = false;
+let followedGen = 0;
+let localSpeak = false;
+let speakCtl = null;
+let making = false;
+let userCleared = false;
+let seeking = false;
+let jobTimer = null;
+let jobPoll = null;
+let jobWatch = { phase: "loading", made: 0, total: 0, words: 0, t0: 0, detail: "" };
+const audio = $("player");
+
+function reportCrash(detail) {
+  try {
+    fetch("/api/crash", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ detail: String(detail).slice(0, 800) })
+    });
+  } catch (e) {}
+}
+// Why a reply or a take was dropped → bridge/state/speech-crash.log as "kind page drop: …"
+function dropLog(why) { reportCrash("drop: " + why + (lobbyItem ? " [reply id " + lobbyItem.id + "]" : "")); }
+window.addEventListener("error", (event) => {
+  reportCrash((event.message || "page error") + " " + (event.filename || "") + ":" + (event.lineno || ""));
+});
+window.addEventListener("unhandledrejection", (event) => {
+  const reason = event.reason;
+  reportCrash("promise " + (reason && reason.stack ? reason.stack : reason));
+});
+audio.addEventListener("error", () => {
+  const err = audio.error;
+  reportCrash("audio " + (err ? err.code : "unknown"));
+});
+
+function stopMeter() {
+  if (meterFrame) cancelAnimationFrame(meterFrame);
+  meterFrame = 0;
+  meterLevel = 0;
+  if (meterCtx) {
+    meterCtx.close().catch(() => {});
+    meterCtx = null;
+  }
+  const box = $("meter");
+  if (!box) return;
+  box.hidden = true;
+  $("meter-fill").style.width = "0%";
+  $("meter-fill").classList.remove("hot");
+  $("meter-track").setAttribute("aria-valuenow", "0");
+  $("meter-word").textContent = "quiet";
+}
+
+function startMeter(stream) {
+  stopMeter();
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  try {
+    meterCtx = new Ctx();
+    const source = meterCtx.createMediaStreamSource(stream);
+    const analyser = meterCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.5;
+    source.connect(analyser);
+    const data = new Float32Array(analyser.fftSize);
+    const freq = new Float32Array(analyser.frequencyBinCount);
+    const fill = $("meter-fill");
+    const track = $("meter-track");
+    const word = $("meter-word");
+    $("meter").hidden = false;
+    const tick = () => {
+      analyser.getFloatTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+      const rms = Math.sqrt(sum / data.length);
+      const instant = Math.max(0, Math.min(100, Math.round(rms * 400)));
+      analyser.getFloatFrequencyData(freq);
+      const binHz = meterCtx.sampleRate / analyser.fftSize;
+      let band = 0, all = 0;
+      for (let i = 1; i < freq.length; i++) {
+        const p = Math.pow(10, freq[i] / 10);
+        all += p;
+        const hz = i * binHz;
+        if (hz >= 250 && hz <= 3500) band += p;
+      }
+      const ratio = all > 0 ? band / all : 0;
+      // floor: drops fast to quiet, climbs slowly so speech doesn't become "background"
+      noiseFloor = rms < noiseFloor ? noiseFloor * 0.9 + rms * 0.1 : noiseFloor * 0.998 + rms * 0.002;
+      noiseFloor = Math.max(0.002, noiseFloor);
+      const voiced = rms > noiseFloor * 2.2 && rms > 0.005 && ratio > 0.45;   // looser: quiet speech counts too
+      voiceHold = voiced ? 6 : Math.max(0, voiceHold - 1);   // bridge tiny gaps between syllables
+      meterVoice = voiceHold > 0;
+      if (meterVoice) callHeard = true;   // checked every frame, so short words are not missed
+      meterLevel = Math.max(instant, meterLevel * 0.82);
+      const shown = Math.round(meterLevel);
+      fill.style.width = shown + "%";
+      fill.classList.toggle("hot", shown >= 85);
+      track.setAttribute("aria-valuenow", String(shown));
+      word.textContent = shown < 4 ? "quiet" : shown < 25 ? "soft" : shown < 70 ? "good" : "loud";
+      meterFrame = requestAnimationFrame(tick);
+    };
+    meterFrame = requestAnimationFrame(tick);
+    if (meterCtx.state === "suspended") meterCtx.resume().catch(() => {});
+  } catch (e) {
+    stopMeter();
+  }
+}
+
+function fmt(seconds) {
+  const t = Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+  const m = Math.floor(t / 60);
+  const s = Math.floor(t % 60);
+  return m + ":" + String(s).padStart(2, "0");
+}
+
+function setPlaying(on) {
+  $("play").textContent = on ? "❚❚" : "▶";
+  $("play").setAttribute("aria-label", on ? "Pause" : "Play");
+}
+
+function hideJob() {
+  if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
+  if (jobPoll) { clearInterval(jobPoll); jobPoll = null; }
+  const job = $("job");
+  job.hidden = true;
+  job.classList.remove("busy");
+  $("job-fill").style.width = "0";
+  $("job-bar").setAttribute("aria-valuenow", "0");
+}
+
+function jobRatio() {
+  const elapsed = (Date.now() - jobWatch.t0) / 1000;
+  if (jobWatch.phase === "hearing") {
+    const audioS = jobWatch.audioS || 0;
+    const expected = Math.max(2, audioS > 0 ? audioS / 6 : (jobWatch.total || 1) * 4);
+    const guess = Math.min(0.93, elapsed / expected);
+    if (jobWatch.total > 0) {
+      const slice = 0.93 / jobWatch.total;
+      const floor = jobWatch.made * slice;
+      const cap = floor + slice * 0.92;
+      return Math.max(floor, Math.min(cap, guess));
+    }
+    return Math.min(0.2, elapsed / 12);
+  }
+  const expected = 5 + (jobWatch.words || 12) * 0.28;
+  const guess = Math.min(0.93, elapsed / expected);
+  if (jobWatch.phase === "saving") return Math.max(guess, 0.96);
+  if (jobWatch.total > 0 && jobWatch.phase !== "loading") {
+    const slice = 0.93 / jobWatch.total;
+    const floor = jobWatch.made * slice;
+    const cap = floor + slice * 0.92;
+    return Math.max(floor, Math.min(cap, Math.max(guess, floor)));
+  }
+  return Math.min(0.14, elapsed / 16);
+}
+
+function paintJob() {
+  if (!making) return;
+  const ratio = jobRatio();
+  const pct = Math.round(ratio * 100);
+  let label = "Loading the voice…";
+  if (jobWatch.phase === "paused") label = jobWatch.detail || "Paused. The same recording continues.";
+  else if (jobWatch.phase === "saving") label = "Saving the MP3…";
+  else if (jobWatch.phase === "hearing") {
+    label = jobWatch.total > 0
+      ? "Transcribing, " + jobWatch.made + " of " + jobWatch.total
+      : "Transcribing on the NPU…";
+  }
+  else if (jobWatch.total > 0) label = "Making the recording, " + jobWatch.made + " of " + jobWatch.total;
+  showJob(label + " · " + pct + "%", ratio, false);
+}
+
+function showJob(label, ratio, sliding) {
+  const job = $("job");
+  job.hidden = false;
+  $("job-label").textContent = label;
+  job.classList.toggle("busy", !!sliding);
+  const pct = sliding ? 0 : Math.max(0, Math.min(100, Math.round(ratio * 100)));
+  $("job-fill").style.width = sliding ? "" : pct + "%";
+  $("job-bar").setAttribute("aria-valuenow", String(pct));
+}
+
+async function pollJob() {
+  if (!making) return;
+  try {
+    const s = await (await fetch("/api/status")).json();
+    if (!making || !s.phase || s.phase === "idle" || s.phase === "done") return;
+    jobWatch.phase = s.phase;
+    jobWatch.made = s.made || 0;
+    jobWatch.total = s.pieces || 0;
+    if (s.words) jobWatch.words = s.words;
+    if (s.audio_s) jobWatch.audioS = s.audio_s;
+    if (s.detail) jobWatch.detail = s.detail;
+  } catch (e) {}
+}
+
+function deckIdle() {
+  making = false;
+  hideJob();
+  $("track-title").textContent = "No recording yet";
+  $("elapsed").textContent = "0:00";
+  $("total").textContent = "0:00";
+  $("seek").value = "0";
+  $("seek").disabled = true;
+  $("play").disabled = true;
+  $("back").disabled = true;
+  $("fwd").disabled = true;
+  $("save").hidden = true;
+  setPlaying(false);
+}
+
+function showMaking(words) {
+  making = true;
+  jobWatch = { phase: "loading", made: 0, total: 0, words: words || 0, t0: Date.now(), detail: "" };
+  paintJob();
+  if (jobTimer) clearInterval(jobTimer);
+  if (jobPoll) clearInterval(jobPoll);
+  jobTimer = setInterval(paintJob, 200);
+  jobPoll = setInterval(pollJob, 700);
+  pollJob();
+  $("track-title").textContent = "Making the recording…";
+  $("elapsed").textContent = "0:00";
+  $("total").textContent = "0:00";
+  $("seek").value = "0";
+  $("seek").disabled = true;
+  $("play").disabled = true;
+  $("back").disabled = true;
+  $("fwd").disabled = true;
+  setPlaying(false);
+}
+
+function showHearing() {
+  making = true;
+  jobWatch = { phase: "hearing", made: 0, total: 0, words: 0, audioS: 0, t0: Date.now(), detail: "" };
+  paintJob();
+  if (jobTimer) clearInterval(jobTimer);
+  if (jobPoll) clearInterval(jobPoll);
+  jobTimer = setInterval(paintJob, 200);
+  jobPoll = setInterval(pollJob, 400);
+  pollJob();
+}
+
+function loadTrack(url, title, autoplay) {
+  making = false;
+  hideJob();
+  userCleared = false;
+  $("track-title").textContent = title || "Recording";
+  $("save").hidden = false;
+  $("elapsed").textContent = "0:00";
+  $("total").textContent = "0:00";
+  $("seek").value = "0";
+  $("seek").disabled = true;
+  audio.src = url;
+  audio.load();
+  if (autoplay) {
+    audio.play().catch(() => setHint("The MP3 is in the player. Press play. Pause, the bar, −5s, +5s, and volume work.", false, true));
+  }
+}
+
+function stopPlayer() {
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+  deckIdle();
+}
+
+function nudge(seconds) {
+  if (!audio.src || !Number.isFinite(dur())) return;
+  audio.currentTime = Math.min(dur(), Math.max(0, audio.currentTime + seconds));
+}
+
+$("play").onclick = () => {
+  if (!audio.src) return;
+  if (audio.paused) audio.play().catch(() => setHint("Press play again."));
+  else audio.pause();
+};
+$("back").onclick = () => nudge(-5);
+$("fwd").onclick = () => nudge(5);
+audio.addEventListener("play", () => setPlaying(true));
+audio.addEventListener("pause", () => setPlaying(false));
+audio.addEventListener("ended", () => { setPlaying(false); $("seek").value = "0"; });
+audio.addEventListener("loadedmetadata", () => {
+  $("total").textContent = fmt(dur());
+  $("play").disabled = false;
+  $("back").disabled = false;
+  $("fwd").disabled = false;
+  $("seek").disabled = false;
+});
+audio.addEventListener("timeupdate", () => {
+  $("elapsed").textContent = fmt(audio.currentTime);
+  if (seeking || !dur()) return;
+  $("seek").value = String(Math.round(audio.currentTime / dur() * 1000));
+});
+$("seek").addEventListener("pointerdown", () => { seeking = true; });
+$("seek").addEventListener("input", () => {
+  if (!dur()) return;
+  $("elapsed").textContent = fmt(Number($("seek").value) / 1000 * dur());
+});
+function commitSeek() {
+  if (dur()) audio.currentTime = Number($("seek").value) / 1000 * dur();
+  seeking = false;
+}
+$("seek").addEventListener("change", commitSeek);
+$("seek").addEventListener("pointerup", commitSeek);
+$("volume").addEventListener("input", () => { audio.volume = Number($("volume").value) / 100; });
+
+async function stopSpeech() {
+  lobbyItem = null; lobbyPaused = false;
+  stopPlayer();
+  if (speakCtl) {
+    speakCtl.abort();
+    speakCtl = null;
+  }
+  try { await fetch("/api/stop", { method: "POST" }); } catch (e) {}
+}
+function setHint(text, bad, sticky) {
+  const el = $("hint");
+  el.textContent = text;
+  el.classList.toggle("bad", !!bad);
+  holdError = !!bad;
+  if (sticky) hintUntil = Date.now() + 8000;
+}
+
+function followSpeak(s) {
+  if (!primed) {
+    primed = true;
+    followedGen = s.speak_gen || 0;
+    loadedClip = s.clip_id ? String(s.clip_id) : "";
+    if (s.clip && s.clip_id && s.state !== "speaking" && s.state !== "paused") {
+      loadTrack("/api/clip.mp3?t=" + s.clip_id, "Last clip", false);
+    }
+    return;
+  }
+  if (localSpeak) return;
+  if (s.speak_gen && s.speak_gen !== followedGen) {
+    followedGen = s.speak_gen;
+    const text = s.spoken || "";
+    if (text) {
+      $("text").value = text;
+      clips.unshift(text);
+      if (clips.length > 6) clips.pop();
+      renderClips();
+    }
+    const active = s.state === "speaking" || s.state === "paused" || s.phase === "loading" || s.phase === "making" || s.phase === "saving";
+    if (active && !making) showMaking((text || "").split(/\s+/).filter(Boolean).length);
+    if (!active && s.state === "done" && s.clip_id) {
+      loadedClip = String(s.clip_id);
+      const title = text.replace(/\s+/g, " ").slice(0, 72) || "Speech pad";
+      loadTrack("/api/clip.mp3?t=" + s.clip_id, title, true);
+    }
+    return;
+  }
+  if (s.clip_id && String(s.clip_id) !== loadedClip && s.state === "done" && s.speak_gen === followedGen) {
+    loadedClip = String(s.clip_id);
+    const title = ($("text").value || "Speech pad").replace(/\s+/g, " ").slice(0, 72);
+    loadTrack("/api/clip.mp3?t=" + s.clip_id, title, true);
+  }
+}
+
+async function refresh() {
+  if (recording || busy) return;
+  try {
+    const s = await (await fetch("/api/status")).json();
+    if (holdError || Date.now() < hintUntil) return;
+    const temp = s.temp_c == null ? "temperature unknown" : Math.round(s.temp_c) + "°C";
+    if (s.state === "paused") { setHint((s.detail || "Paused.") + " Speech is not off."); return; }
+    if (s.state === "speaking") { setHint("Speaking. " + (s.detail || "")); return; }
+    if (s.state === "error") { setHint(s.detail || "Speech failed.", true); return; }
+    paintStt(s);
+    const ear = s.stt_ready ? "Whisper is ready on the NPU" : (s.stt_loading ? "Whisper is loading on the NPU" : "Whisper is not loaded (press Preload Whisper, or it loads when you record)");
+    const voice = s.tts_device && s.tts_device !== "none" ? "Last speech device: " + s.tts_device + ". " : "";
+    setHint(ear + ". " + voice + "The player below plays the MP3. Clear stops it. Package " + temp + ".");
+  } catch (e) {
+    setHint("The pad server is not answering.");
+  }
+}
+
+function setLang(next) {
+  lang = next;
+  $("en").classList.toggle("on", next === "en");
+  $("es").classList.toggle("on", next === "es");
+}
+$("en").onclick = () => setLang("en");
+$("es").onclick = () => setLang("es");
+
+async function copyText(value) {
+  const text = value == null ? $("text").value : value;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    const area = $("text");
+    area.focus();
+    area.select();
+    try { return document.execCommand("copy"); } catch (err) { return false; }
+  }
+}
+
+function flashCopy(button, ok) {
+  const old = button.textContent;
+  button.textContent = ok ? "Copied" : "Press Ctrl+C";
+  setTimeout(() => {
+    if (button.textContent === "Copied" || button.textContent === "Press Ctrl+C") button.textContent = old;
+  }, 2500);
+}
+
+async function sendToGrok(button) { return sendTo("Grok", button); }
+
+let sendingNow = false;
+async function sendTo(who, button) {
+  let sent = false;
+  const text = $("text").value;
+  if (!text.trim()) {
+    setHint("Nothing in the box to send.", true, true);
+    return;
+  }
+  const old = button.textContent;
+  button.disabled = true;
+  try {
+    const res = await fetch(who === "Claude" ? "/api/to-claude" : "/api/to-grok", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not send it.");
+    button.textContent = "Sent";
+    sent = true;
+    setHint("Sent to " + who + ". The answer will be spoken here.", false, true);
+  } catch (e) {
+    button.textContent = "Not sent";
+    dropLog("send to " + who + " failed: " + String(e.message || e).slice(0, 100));
+    setHint(String(e.message || e), true, true);
+  } finally {
+    button.disabled = false;
+    setTimeout(() => { button.textContent = old; }, 2500);
+  }
+  return sent;
+}
+
+async function copyFor(button, who) {
+  const text = $("text").value;
+  if (!text.trim()) {
+    setHint("Nothing in the box to copy.", true, true);
+    return;
+  }
+  const ok = await copyText(text);
+  flashCopy(button, ok);
+  if (ok) setHint("Copied for " + who + ". Click that agent's terminal and paste with Ctrl+Shift+V.", false, true);
+  else setHint("The browser blocked the clipboard. The words are selected. Press Ctrl+C, then paste with Ctrl+Shift+V.", true, true);
+}
+
+function renderClips() {
+  const box = $("clips");
+  box.replaceChildren();
+  if (!clips.length) return;
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = "drop";
+  all.textContent = "Delete all clips";
+  all.onclick = () => {
+    clips.length = 0;
+    renderClips();
+    setHint("Deleted the clips on this page.", false, true);
+  };
+  box.appendChild(all);
+  clips.forEach((clip, index) => {
+    const row = document.createElement("div");
+    row.className = "clip-row";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "text";
+    button.textContent = clip.slice(0, 90) || "(empty)";
+    button.onclick = async () => {
+      $("text").value = clip;
+      const ok = await copyText(clip);
+      setHint(ok ? "Copied that clip. Paste with Ctrl+Shift+V." : "That clip is selected. Copy it, then paste with Ctrl+Shift+V.", !ok, true);
+    };
+    const drop = document.createElement("button");
+    drop.type = "button";
+    drop.className = "drop";
+    drop.textContent = "Delete";
+    drop.setAttribute("aria-label", "Delete this clip");
+    drop.onclick = () => {
+      clips.splice(index, 1);
+      renderClips();
+      setHint("Deleted that clip.", false, true);
+    };
+    row.append(button, drop);
+    box.appendChild(row);
+  });
+}
+
+$("rec").onclick = async () => {
+  if (recording && rec) {
+    rec.stop();
+    return;
+  }
+  if (busy || making) {
+    if (making) setHint("Wait until the current job finishes.");
+    return;
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    setHint("The microphone is blocked. Allow it for 127.0.0.1, then press Record again.");
+    return;
+  }
+  recPrefix = $("text").value.trim();
+  recBefore = recPrefix ? recPrefix + "\n" : ""; recAfter = ""; recSpoken = ""; $("text").value = recBefore;
+  callDiscard = false;   // a leftover "discard" flag from an earlier call take must never swallow this new recording
+  const myChunks = [];   // per-recording: a stopped recorder's late final chunk must not land in the next recording
+  chunks = myChunks;
+  const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "";
+  rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  rec.ondataavailable = (event) => { if (event.data && event.data.size) myChunks.push(event.data); };
+  rec.onstop = async () => {
+    stopLive();
+    stopMeter();
+    stream.getTracks().forEach((track) => track.stop());
+    recording = false;
+    if (callDiscard) {   // call mode: nothing was said, a reply wants to play
+      callDiscard = false; autoSend = false;
+      $("rec").classList.remove("on"); $("rec").textContent = "Record";
+      setServerBusy(false);
+      return;
+    }
+    busy = true;
+    $("rec").classList.remove("on");
+    $("rec").textContent = "Record";
+    $("rec").disabled = true;
+    setHint("Transcribing on the NPU…");
+    $("rec").textContent = "Transcribing…";
+    showHearing();
+    const blob = new Blob(myChunks, { type: "audio/webm" });
+    lastTake = blob;   // kept until it transcribes, so a failure never loses what you said
+    // Reuse the live work: text the live pass already locked in stays; only the audio after it is heard again.
+    // Speaker labels need the whole take heard again with timestamps, so the live reuse is skipped then.
+    const keepText = (!diarOn && liveFrom > 0) ? liveLocked : "", keepFrom = (!diarOn && liveFrom > 0) ? liveFrom : 0;
+    try {
+      const res = await fetch("/api/hear?lang=" + lang + (keepFrom ? "&from=" + keepFrom : "") + diarQuery(), { method: "POST", body: blob });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Transcription failed.");
+      if (keepText) data.text = (keepText + " " + (data.text || "")).trim();
+      lastTake = null; $("retrybtn").hidden = true;
+      const spoken = (data.text || "").trim().split("\n").map(collapseRepeats).join("\n");
+      writeSpeech(spoken);
+      const text = $("text").value.trim();
+      $("text").value = text;
+      if (text) {
+        clips.unshift(text);
+        if (clips.length > 6) clips.pop();
+        renderClips();
+      }
+      if (autoSend) {
+        autoSend = false;
+        const filler = /^(you|i|uh|um|hmm|thank you|thanks for watching|bye)[.!?]?$/i.test(text);
+        const parts = text.toLowerCase().split(/[.!?]+/).map((x) => x.trim()).filter(Boolean);
+        const looped = parts.length >= 3 && new Set(parts).size === 1;
+        if (/\p{L}/u.test(text) && !(callOn && (filler || looped))) {
+          if (await sendTo(sendTarget, $("grokmode"))) $("text").value = "";   // sent: empty the box so Enter can't resend it
+          $("rec").textContent = "Sent ✓ (Enter to record)";
+          setTimeout(() => { if (!recording && !busy) $("rec").textContent = "Record"; }, 2500);
+          return;
+        }
+        dropLog("take not sent: " + (text ? "looked like filler/loop: " + text.slice(0, 60) : "no words came back"));
+      }
+      const ok = text ? await copyText(text) : false;
+      const timing = data.took_s != null ? " Took " + data.took_s + "s on the NPU." : "";
+      const pieces = data.pieces > 1 ? " In " + data.pieces + " pieces." : "";
+      if (!text) setHint((data.note || "No words came back.") + timing, (data.audio_s || 0) > 20);
+      else setHint((ok ? "Copied. Paste into the terminal with Ctrl+Shift+V." : "The text is selected. Copy it, then paste with Ctrl+Shift+V.") + pieces + timing);
+    } catch (e) {
+      setHint((e.message || String(e)) + " Your recording is kept: press ↻ Retry last take.", true);
+      $("retrybtn").hidden = false;
+    } finally {
+      making = false;
+      hideJob();
+      busy = false;
+      $("rec").disabled = false;
+      setServerBusy(false);
+    }
+  };
+  rec.start(1000);
+  startLive();
+  preloadStt();
+  if (!callOn) setServerBusy(true);
+  startMeter(stream);
+  recording = true;
+  $("rec").classList.add("on");
+  $("rec").textContent = grokMode ? "Recording… Enter to send to " + sendTarget : "Stop and transcribe";
+  setHint("Listening. The bar shows how loud the microphone is. Press the button again when you finish.");
+};
+
+$("copy").onclick = () => copyFor($("copy"), "any agent");
+
+document.querySelectorAll("[data-agent]").forEach((button) => {
+  if (button.dataset.agent === "Grok") button.onclick = () => sendToGrok(button);
+  else button.onclick = () => copyFor(button, button.dataset.agent);
+});
+
+$("speak").onclick = async () => {
+  const text = $("text").value.trim();
+  if (!text) { setHint("Nothing to speak."); return; }
+  try {
+    const res = await fetch("/api/speak", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, lang, front: true })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Speech failed.");
+    setHint("Queued at the front. It plays when the pad is free.", false, true);
+    lobbyTick();
+  } catch (e) {
+    setHint(e.message || String(e), true);
+  }
+};
+
+function typingTarget(el) {
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName;
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    const type = (el.type || "text").toLowerCase();
+    return type !== "range" && type !== "button" && type !== "submit" && type !== "checkbox";
+  }
+  return !!el.isContentEditable;
+}
+
+// Whisper sometimes loops ("pink, pink, pink..."). Keep at most 2 back-to-back copies of any 1-8 word phrase.
+function collapseRepeats(text) {
+  let words = text.split(/\s+/).filter(Boolean);
+  const norm = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
+  const key = (arr, i, n) => arr.slice(i, i + n).map(norm).join(" ");
+  for (let n = 1; n <= 8; n++) {
+    const out = [];
+    let i = 0;
+    while (i < words.length) {
+      if (i + n > words.length) { out.push(words[i]); i++; continue; }
+      const seg = key(words, i, n);
+      let reps = 1;
+      while (i + (reps + 1) * n <= words.length && key(words, i + reps * n, n) === seg) reps++;
+      if (reps > 2 && seg) { out.push(...words.slice(i, i + 2 * n)); i += reps * n; }
+      else { out.push(words[i]); i++; }
+    }
+    words = out;
+  }
+  return words.join(" ");
+}
+
+// ---- Live transcription, sliding window ----
+// Settled text is locked in; only the last ~12 s (the unsettled tail) is re-heard every ~1.2 s,
+// so updates stay fast however long you talk. The full final pass on stop still replaces it all.
+const WINDOW_S = 12;
+let liveTimer = null, liveBusy = false, liveLocked = "", liveFrom = 0, liveTail = "";
+// Live speaker labels: each live window is labelled with its own server voices id (one per take, never the call's,
+// so rough live guesses can't spoil the call's numbers). The final pass re-labels the whole take.
+let liveVoices = "";
+const LABEL_RE = /^Speaker (\d+): /;
+function joinLabelled(a, b) {   // "…Speaker 1: x" + "Speaker 1: y" → one turn, not a repeated label
+  if (!a) return b; if (!b) return a;
+  const lastLine = a.split("\n").pop(), lm = lastLine.match(LABEL_RE), bm = b.match(LABEL_RE);
+  if (lm && bm && lm[1] === bm[1]) return a + " " + b.replace(LABEL_RE, "");
+  if (bm) return a + "\n" + b;
+  return a + " " + b;
+}
+function liveView(text) {       // only one voice so far (and solo labels off) → plain text, as the final pass does
+  if (diarAlways) return text;
+  const ids = new Set((text.match(/^Speaker \d+: /gm) || []));
+  return ids.size <= 1 ? text.replace(/^Speaker \d+: /gm, "").replace(/\n/g, " ") : text;
+}
+function forgetLive() { if (liveVoices) { const v = liveVoices; liveVoices = ""; fetch("/api/diar/forget?voices=" + v, { method: "POST" }).catch(() => {}); } }
+function startLive() {
+  liveLocked = ""; liveFrom = 0; liveTail = "";
+  forgetLive(); liveVoices = "call-live-" + Date.now();
+  $("text").classList.add("live");
+  $("livetag").textContent = "● live";
+  liveTimer = setInterval(async () => {
+    if (!recording || liveBusy || !chunks.length) return;
+    if (rec && rec.state === "paused") return;   // paused by Shift: nothing new to hear
+    if (meterVoice) callHeard = true;
+    if (callOn && !callHeard) return;   // waiting for you to talk: don't transcribe silence every 1.2 s (heat after each reply)
+    liveBusy = true;
+    try {
+      const blob = new Blob(chunks, { type: (rec && rec.mimeType) || "audio/webm" });
+      const dq = diarOn ? "&diar=1&always=1&voices=" + liveVoices : "";
+      const res = await fetch("/api/hear?partial=1&from=" + liveFrom + "&lang=" + lang + dq, { method: "POST", body: blob });
+      const data = await res.json();
+      if (!recording || !res.ok) return;
+      liveTail = (data.text || "").trim();
+      const total = data.total_s || 0;
+      if (reconcileBox()) {   // something was pasted after the speech: freeze speech + paste in place, new speech goes after it
+        recBefore = recBefore + recSpoken + recAfter.replace(/\s*$/, " ");
+        recAfter = ""; recSpoken = ""; liveLocked = ""; liveTail = ""; liveFrom = total;
+        $("text").value = recBefore;
+        return;
+      }
+      if (total - liveFrom > WINDOW_S && liveTail) {   // window full: lock it in, start a new one
+        liveLocked = joinLabelled(liveLocked, liveTail).trim();
+        liveTail = "";
+        liveFrom = total;
+      }
+      writeSpeech(diarOn ? liveView(joinLabelled(liveLocked, liveTail).trim()) : (liveLocked + " " + liveTail).trim());
+      $("text").scrollTop = $("text").scrollHeight;
+      $("livetag").textContent = "● live" + (data.took_s != null ? " · " + data.took_s + "s per update" : "");
+    } catch (e) {} finally { liveBusy = false; }
+  }, 1200);
+}
+function stopLive() {
+  clearInterval(liveTimer); liveTimer = null;
+  setTimeout(forgetLive, 2000);
+  $("text").classList.remove("live");
+  $("livetag").textContent = "";
+}
+
+let shiftAlone = false;
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space" && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !typingTarget(e.target)) {
+    e.preventDefault();
+    if (audio.src) {
+      if (audio.paused) audio.play().catch(() => setHint("Press play once, then Space will pause and resume.", false, true));
+      else audio.pause();
+    }
+  }
+  if (e.code === "ShiftRight") {
+    if (!e.repeat) shiftAlone = true;
+  } else {
+    shiftAlone = false;
+  }
+}, true);
+window.addEventListener("keyup", (e) => {
+  if (e.code !== "ShiftRight" || !shiftAlone) return;
+  shiftAlone = false;
+  if (callOn) { callSendNow(); return; }   // in a call: send what you said now, don't wait for the pause
+  shiftToggle();
+});
+
+$("clear").onclick = async () => {
+  if (lobbyItem) dropLog("Clear button stopped a reply");
+  $("text").value = "";
+  userCleared = true;
+  await stopSpeech();
+  setHint("Cleared. Playback stopped.");
+};
+
+
+// ---- Reply lobby: one reply at a time, never over the user ----
+let autoSend = false;
+let grokMode = localStorage.getItem("grokMode") === "1";
+let sendTarget = localStorage.getItem("sendTarget") === "Claude" ? "Claude" : "Grok";
+let lobbyItem = null;      // {id, text}
+let lobbyPaused = false;   // paused because he started speaking
+let lobbyEndedAt = 0;
+let lobbyAsking = false;
+const GAP_MS = 800;
+
+function paintGrokMode() {
+  $("grokmode").textContent = "Enter-to-send: " + (grokMode ? "on" : "off");
+  $("grokmode").classList.toggle("on", grokMode);
+  $("t-grok").classList.toggle("sel", sendTarget === "Grok");
+  $("t-claude").classList.toggle("sel", sendTarget === "Claude");
+}
+$("grokmode").onclick = () => { grokMode = !grokMode; localStorage.setItem("grokMode", grokMode ? "1" : "0"); paintGrokMode(); };
+paintGrokMode();
+
+async function setServerBusy(on) {
+  try { await fetch("/api/busy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) }); } catch (e) {}
+}
+
+function lobbyFinish() {
+  const done = lobbyItem;
+  lobbyItem = null;
+  lobbyPaused = false;
+  lobbyEndedAt = Date.now();
+  if (done) fetch("/api/queue/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: done.id }) }).catch(() => {});
+}
+audio.addEventListener("ended", () => { if (lobbyItem) lobbyFinish(); });
+audio.addEventListener("error", () => { if (lobbyItem && audio.src) { dropLog("audio error while playing: " + ((audio.error && audio.error.code) || "?")); lobbyFinish(); } });
+
+// Reply history (this tab only) for ⏮: each reply's MP3 is kept as a blob, last 10.
+const replyHist = []; let histPos = -1;   // histPos >= 0 while replaying an old reply by hand
+const ANS_KEEP = 5;   // older answers are deleted automatically (text and audio)
+function keepReply(url, text) {
+  const h = { url: null, text, at: new Date() };
+  replyHist.push(h);
+  while (replyHist.length > ANS_KEEP) { const old = replyHist.shift(); if (old.url) URL.revokeObjectURL(old.url); }
+  replyHist.slice(0, -ANS_KEEP).forEach((o) => { if (o.url) { URL.revokeObjectURL(o.url); o.url = null; } });
+  renderReplies();
+  fetch(url).then((r) => r.ok ? r.blob() : null).then((b) => {
+    if (b && b.size >= 500 && replyHist.includes(h) && replyHist.indexOf(h) >= replyHist.length - ANS_KEEP) { h.url = URL.createObjectURL(b); renderReplies(); }
+  }).catch(() => {});
+}
+function renderReplies() {
+  const box = $("replies"); box.replaceChildren();
+  if (!replyHist.length) return;
+  const head = document.createElement("div"); head.className = "answer-head"; head.textContent = "Earlier answers ";
+  const clr = document.createElement("button"); clr.type = "button"; clr.className = "drop"; clr.textContent = "Clear answers";
+  clr.onclick = () => {
+    replyHist.forEach((o) => { if (o.url) URL.revokeObjectURL(o.url); });
+    replyHist.length = 0; histPos = -1; renderReplies(); setHint("Earlier answers cleared.", false, true);
+  };
+  head.appendChild(clr);
+  box.appendChild(head);
+  const list = document.createElement("div"); list.className = "ans-list"; box.appendChild(list);
+  replyHist.map((h, i) => [h, i]).reverse().forEach(([h, i]) => {
+    const row = document.createElement("div"); row.className = "clip-row";
+    const b = document.createElement("button"); b.type = "button"; b.className = "text";
+    b.textContent = h.at.toTimeString().slice(0, 5) + " · " + (h.text.replace(/\s+/g, " ").slice(0, 90) || "(empty)");
+    b.title = "Show this answer";
+    b.onclick = () => { clearInterval(ansPoll); $("answer").textContent = h.text; };
+    row.appendChild(b);
+    if (h.url) {
+      const pl = document.createElement("button"); pl.type = "button"; pl.className = "drop"; pl.textContent = "▶ Play";
+      pl.onclick = () => playHist(i); row.appendChild(pl);
+    }
+    const cp = document.createElement("button"); cp.type = "button"; cp.className = "drop"; cp.textContent = "Copy";
+    cp.onclick = async () => setHint((await copyText(h.text)) ? "Copied that answer." : "Copy failed.", false, true);
+    row.appendChild(cp);
+    list.appendChild(row);
+  });
+}
+function playHist(i) {
+  const h = replyHist[i]; if (!h || !h.url) return false;
+  histPos = i;
+  if (lobbyItem) { audio.pause(); lobbyFinish(); }
+  $("answer").textContent = h.text; clearInterval(ansPoll);
+  loadTrack(h.url, "↺ " + h.text.replace(/\s+/g, " ").slice(0, 70), true);
+  return true;
+}
+$("prevr").onclick = () => {
+  if (audio.src && audio.currentTime > 3) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+  const from = histPos >= 0 ? histPos : replyHist.length - (lobbyItem ? 1 : 0);
+  if (!playHist(from - 1)) setHint("No earlier reply kept in this tab.", false, true);
+};
+$("nextr").onclick = () => {
+  if (histPos >= 0 && histPos + 1 < replyHist.length) { playHist(histPos + 1); return; }
+  if (histPos >= 0) { histPos = -1; audio.pause(); setHint("Back to live replies.", false, true); return; }
+  $("qskip").click();
+};
+$("bl-skip").onclick = () => $("qskip").click();
+$("bl-clear").onclick = () => $("qclear").click();
+audio.addEventListener("ended", () => { if (histPos >= 0 && !lobbyItem) histPos = -1; });
+function clearAnswer() {   // a skipped reply leaves nothing behind: answer text and player title go too
+  clearInterval(ansPoll); ansId = 0;
+  $("answer").innerHTML = '<span class="muted">The spoken answer shows here, word by word.</span>';
+  $("track-title").textContent = "No recording yet";
+}
+$("qskip").onclick = () => {
+  if (lobbyItem) { dropLog("Skip reply button"); lobbyFinish(); }
+  stopPlayer(); $("save").hidden = true; histPos = -1; clearAnswer(); setHint("Skipped.", false, true);
+};
+$("qclear").onclick = async () => {
+  dropLog("Clear queue button");
+  audio.pause();
+  lobbyItem = null; lobbyPaused = false;
+  try { await fetch("/api/queue/clear", { method: "POST" }); } catch (e) {}
+  setHint("Queue cleared.", false, true);
+};
+
+// Ç (ce trencada) = interrupt: stop the reply now, drop the rest of it, and listen to you.
+window.addEventListener("keydown", async (e) => {
+  if (e.key !== "ç" && e.key !== "Ç") return;
+  if (e.repeat) { e.preventDefault(); return; }   // held/brushed key: one interrupt, not five
+  const t = e.target;
+  if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) return;   // typing a real ç stays possible
+  e.preventDefault();
+  dropLog("Ç interrupt");
+  audio.pause();
+  lobbyItem = null; lobbyPaused = false; lobbyEndedAt = 0;
+  try { await fetch("/api/queue/clear", { method: "POST" }); } catch (err) {}
+  if (!callOn) $("callbtn").click();          // call mode re-arms the mic within ~0.25 s
+  setHint("Interrupted. Your turn — talk.", false, true);
+}, true);
+
+async function lobbyTick() {
+  let q;
+  try { q = await (await fetch("/api/queue")).json(); } catch (e) { return; }
+  if (callOn && recording && !callSpoke && !callHeard && (q.count || 0) > 0 && rec) { dropLog("call take with no speech dropped so a reply can play"); callDiscard = true; rec.stop(); return; }   // only drop a take with no speech at all
+  const heHolds = (recording && (!callOn || callSpoke || callHeard)) || busy || q.busy;   // any speech holds replies back
+  const nWait = q.waiting || 0;
+  $("bl-n").textContent = nWait;
+  $("backlog").classList.toggle("some", nWait > 0 && nWait < 3);
+  $("backlog").classList.toggle("many", nWait >= 3);
+  $("bl-state").textContent = heHolds ? "held while you talk" : (lobbyItem ? (lobbyPaused ? "⏸ paused" : "▶ playing") : (histPos >= 0 ? "↺ replaying an old one" : ""));
+  $("qline").textContent = "Replies waiting: " + (q.waiting || 0) + (heHolds ? " · held while you talk" + (q.hold ? " (" + q.hold + ")" : "") : "") + (lobbyItem ? " · playing" + (lobbyPaused ? " (paused)" : "") : "");
+  if (heHolds) {
+    if (lobbyItem && !audio.paused) { audio.pause(); lobbyPaused = true; }
+    return;
+  }
+  if (lobbyItem && lobbyPaused) {
+    // A newer reply supersedes one that was mostly heard; otherwise resume.
+    const nearlyDone = dur() && audio.currentTime / dur() > 0.7;
+    if ((q.waiting || 0) > 0 && nearlyDone) { dropLog("newer reply replaced a mostly-heard one"); lobbyFinish(); return; }
+    lobbyPaused = false;
+    audio.play().catch(() => setHint("Press play to resume the reply.", false, true));
+    return;
+  }
+  if (lobbyItem || lobbyAsking || making) return;
+  if (!audio.paused && audio.src) return;   // something he started by hand
+  if (Date.now() - lobbyEndedAt < GAP_MS) return;
+  if (!q.count) return;
+  lobbyAsking = true;
+  try {
+    const n = await (await fetch("/api/queue/next", { method: "POST" })).json();
+    if (n.id) {
+      lobbyItem = { id: n.id, text: n.text || "" };
+      histPos = -1;
+      keepReply(n.url + "?t=" + Date.now(), n.text || "");
+      const title = (n.text || "Reply").replace(/\s+/g, " ").slice(0, 72);
+      showAnswer(n.id, n.text || "");
+      loadTrack(n.url + "?t=" + Date.now(), title, true);
+    }
+  } catch (e) {} finally { lobbyAsking = false; }
+}
+setInterval(lobbyTick, 300);
+
+// 1 = Grok, 2 = Claude (outside text fields); also switches Enter-mode on
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  const digit = e.code === "Digit1" || e.code === "Numpad1" ? 1 : e.code === "Digit2" || e.code === "Numpad2" ? 2 : 0;
+  if (!digit) return;
+  if (!e.shiftKey && typingTarget(e.target)) return;   // plain digits still type in the box
+  e.preventDefault();
+  pickTarget(digit === 1 ? "Grok" : "Claude");
+}, true);
+function pickTarget(pick) {
+  sendTarget = pick;
+  grokMode = true;
+  localStorage.setItem("sendTarget", pick);
+  localStorage.setItem("grokMode", "1");
+  paintGrokMode();
+  if (recording) $("rec").textContent = "Recording… Enter to send to " + pick;
+  setHint("Enter now sends to " + pick + ".", false, true);
+}
+$("t-grok").onclick = () => pickTarget("Grok");
+$("t-claude").onclick = () => pickTarget("Claude");
+
+// Right Shift (no call): start → pause → resume → pause … never sends. Enter sends.
+function shiftToggle() {
+  if (!recording || !rec) {
+    if (busy) { setHint("Still transcribing… Enter sends it when done."); return; }
+    autoSend = false;
+    $("rec").click();
+    setTimeout(() => { if (recording) $("rec").textContent = "Recording… Shift pauses, Enter sends"; }, 60);
+    return;
+  }
+  if (rec.state === "recording") {
+    rec.pause();
+    $("rec").textContent = "Paused — Shift resumes, Enter sends";
+    setHint("Paused. Nothing was sent. Shift picks up where you left off; Enter sends.", false, true);
+  } else if (rec.state === "paused") {
+    rec.resume();
+    $("rec").textContent = "Recording… Shift pauses, Enter sends";
+    setHint("Recording again, continuing the same take.", false, true);
+  }
+}
+
+// In a call, Right Shift or Enter = "send now" (end your turn without waiting for the pause).
+function callSendNow() {
+  if (!callOn) return false;
+  if (recording && rec && (callSpoke || callHeard)) { autoSend = true; callQuietAt = 0; callRecAt = 0; rec.stop(); setHint("Sent now.", false, true); }
+  else setHint(recording ? "Nothing heard yet — talk first, then Shift/Enter sends." : "Wait for your turn (after the reply), then talk.", false, true);
+  return true;
+}
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || !callOn || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+  if (typingTarget(e.target) && $("text").value.trim() !== "" && !recording) return;   // editing text: normal Enter
+  e.preventDefault(); e.stopImmediatePropagation();
+  callSendNow();
+}, true);
+
+// Enter (outside a call) — always on, no mode button needed:
+//   idle, empty box   → start recording (live text)
+//   recording         → stop and SEND (also after a Right Shift recording)
+//   text in the box   → send that text (pasted or typed). Shift+Enter = new line.
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.repeat || callOn) return;
+  const t = e.target;
+  if (typingTarget(t) && !(t && t.id === "text")) return;   // other fields keep their own Enter
+  e.preventDefault();
+  if (busy) { setHint("Still transcribing… it will send when done if you pressed Enter."); autoSend = true; return; }
+  if (recording) { autoSend = true; $("rec").click(); return; }
+  if ($("text").value.trim()) {
+    if (sendingNow) return;                       // one Enter = one message (repeated Enter used to resend the same text)
+    sendingNow = true;
+    sendTo(sendTarget, $("grokmode")).then((ok) => { if (ok) $("text").value = ""; }).finally(() => { sendingNow = false; });
+    return;
+  }
+  autoSend = false;
+  $("rec").click();
+}, true);
+
+// ---- Call mode: hands-free back-and-forth with Claude ----
+let callOn = false, callSpoke = false, callQuietAt = 0, callDiscard = false, callLoudTicks = 0;
+const CALL_LOUD = 10;
+const PAUSE_STEPS = [1500, 3500, 5000, 8000];   // ⏱ button cycles these: quick replies .. long thinking pauses
+let CALL_PAUSE_MS = 3500;
+try { const v = Number(localStorage.getItem("padPause")); if (PAUSE_STEPS.includes(v)) CALL_PAUSE_MS = v; } catch (e) {}
+function paintPause() { $("pausebtn").textContent = "⏱ Pause: " + (CALL_PAUSE_MS / 1000) + " s"; $("pausebtn").classList.toggle("on", CALL_PAUSE_MS !== 3500); }
+$("pausebtn").onclick = () => {
+  CALL_PAUSE_MS = PAUSE_STEPS[(PAUSE_STEPS.indexOf(CALL_PAUSE_MS) + 1) % PAUSE_STEPS.length];
+  try { localStorage.setItem("padPause", String(CALL_PAUSE_MS)); } catch (e) {}
+  paintPause();
+};
+paintPause();
+const CALL_MAX_TALK_MS = 600000, CALL_MAX_IDLE_MS = 30000;   // backstops so a recording can never run forever
+let callRecAt = 0;
+// Speaker labels (GLOSSARY.md). Voices live on the server only for the current call; a take outside a call starts fresh.
+let diarOn = false, diarAlways = false, callVoices = "";
+try { diarOn = localStorage.getItem("padDiar") === "1"; diarAlways = localStorage.getItem("padDiarAlways") === "1"; } catch (e) {}
+function diarQuery() {
+  if (!diarOn) return "";
+  return "&diar=1&voices=" + (callOn && callVoices ? callVoices : "take-" + Date.now()) + (diarAlways ? "&always=1" : "");
+}
+function paintDiar() {
+  $("diarbtn").textContent = "👥 Who's talking: " + (diarOn ? "on" : "off");
+  $("diarbtn").classList.toggle("on", diarOn);
+  $("alwaysbtn").hidden = !diarOn;
+  $("alwaysbtn").textContent = "Label solo too: " + (diarAlways ? "on" : "off");
+  $("alwaysbtn").classList.toggle("on", diarAlways);
+}
+$("diarbtn").onclick = () => {
+  diarOn = !diarOn; paintDiar();
+  try { localStorage.setItem("padDiar", diarOn ? "1" : "0"); } catch (e) {}
+  setHint(diarOn ? "Who's talking: on. Each take will show Speaker 1, Speaker 2… (a take takes a little longer)." : "Who's talking: off.", false, true);
+};
+$("alwaysbtn").onclick = () => {
+  diarAlways = !diarAlways; paintDiar();
+  try { localStorage.setItem("padDiarAlways", diarAlways ? "1" : "0"); } catch (e) {}
+};
+paintDiar();
+function paintCall() {
+  $("callbtn").textContent = "📞 Call: " + (callOn ? "on" : "off") + " (Caps Lock)";
+  $("callbtn").classList.toggle("on", callOn);
+}
+$("callbtn").onclick = () => {
+  callOn = !callOn;
+  paintCall();
+  if (callOn) callVoices = "call-" + Date.now();
+  else if (callVoices) { const v = callVoices; callVoices = ""; setTimeout(() => fetch("/api/diar/forget?voices=" + v, { method: "POST" }).catch(() => {}), 30000); }   // after the last take lands
+  if (callOn) {
+    paintGrokMode();
+    setHint("Call on. Just talk — a short pause sends it to " + sendTarget + ".", false, true);
+  } else if (recording && rec) {
+    if (!callSpoke) { dropLog("call hung up before speech"); callDiscard = true; } else autoSend = false;
+    rec.stop();
+  }
+};
+setInterval(async () => {
+  if (!callOn) return;
+  if (recording) {
+    if (!callRecAt) callRecAt = Date.now();
+    const age = Date.now() - callRecAt;
+    if (rec && callSpoke && age > CALL_MAX_TALK_MS) { autoSend = true; callQuietAt = 0; callRecAt = 0; rec.stop(); return; }
+    if (rec && !callSpoke && age > CALL_MAX_IDLE_MS) { dropLog("call take: 30 s without speech"); callDiscard = true; callRecAt = 0; rec.stop(); return; }
+    callLoudTicks = meterVoice ? callLoudTicks + 1 : 0;
+    if (callLoudTicks >= 3 || (callSpoke && meterVoice)) {
+      if (!callSpoke) { callSpoke = true; setServerBusy(true); $("rec").textContent = "Listening… pause to send"; }
+      callQuietAt = 0;
+    } else if (callSpoke) {
+      if (!callQuietAt) callQuietAt = Date.now();
+      else if (Date.now() - callQuietAt > CALL_PAUSE_MS && rec) { autoSend = true; callQuietAt = 0; callRecAt = 0; rec.stop(); }
+    }
+    return;
+  }
+  // idle: re-arm only when nothing is playing, transcribing, or waiting to play
+  if (busy || making || lobbyItem || lobbyAsking || (!audio.paused && audio.src)) return;
+  if (Date.now() - lobbyEndedAt < GAP_MS) return;
+  try { const q = await (await fetch("/api/queue")).json(); if (q.count) return; } catch (e) { return; }
+  if (!callOn || recording || busy) return;
+  callSpoke = false; callHeard = false; callQuietAt = 0; autoSend = false; callRecAt = Date.now();
+  $("text").value = "";
+  $("rec").click();
+  setTimeout(() => { if (callOn && recording && !callSpoke) $("rec").textContent = "📞 Your turn — just talk"; }, 50);
+}, 250);
+
+$("retrybtn").onclick = async () => {
+  if (!lastTake || busy) return;
+  busy = true; $("retrybtn").disabled = true;
+  setHint("Retrying the last take on the NPU…");
+  try {
+    const res = await fetch("/api/hear?lang=" + lang + diarQuery(), { method: "POST", body: lastTake });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Transcription failed.");
+    const text = (data.text || "").trim().split("\n").map(collapseRepeats).join("\n");
+    $("text").value = text;
+    lastTake = null; $("retrybtn").hidden = true;
+    if (text && callOn) { await sendTo(sendTarget, $("grokmode")); setHint("Retried and sent ✓"); }
+    else if (text) { await copyText(text); setHint("Retried. Text is in the box (copied)."); }
+    else setHint(data.note || "No words came back.");
+  } catch (e) {
+    setHint((e.message || String(e)) + " Still kept: you can retry again.", true);
+  } finally { busy = false; $("retrybtn").disabled = false; }
+};
+
+// The call follows the Caps Lock light: light on = call on, light off = hung up.
+function syncCaps(e) {
+  if (!e || typeof e.getModifierState !== "function") return;
+  const lit = e.getModifierState("CapsLock");
+  if (lit !== callOn) $("callbtn").click();
+}
+// Firefox on Linux reports the old Caps state on the Caps key itself, so the Caps key just flips the call;
+// any other key press then re-checks the real light and corrects a mismatch.
+window.addEventListener("keydown", (e) => { if (e.code === "CapsLock" && !e.repeat) $("callbtn").click(); }, true);
+window.addEventListener("keydown", (e) => { if (e.code !== "CapsLock" && e.key !== "ç" && e.key !== "Ç") syncCaps(e); }, true);
+// Caps Lock toggles the call; hold numpad + to talk, release to send to whoever is selected.
+let pttHeld = false, pttUpTimer = null;
+window.addEventListener("keydown", (e) => {
+  if (e.code === "CapsLock") return;
+  const pttKey = e.code === "NumpadAdd" || (e.code === "BracketRight" && !typingTarget(e.target));
+  if (!pttKey) return;
+  e.preventDefault();
+  if (pttUpTimer) { clearTimeout(pttUpTimer); pttUpTimer = null; }   // a fake "release" from key auto-repeat: keep talking
+  if (e.repeat || pttHeld) return;
+  if (callOn) { setHint("Hang up the call (Caps Lock) to use hold-to-talk.", false, true); return; }
+  if (busy || recording) return;
+  pttHeld = true;
+  audio.pause();
+  autoSend = false;   // box text (e.g. a pasted link) is kept and sent together with what you say
+  $("rec").click();
+  setTimeout(() => { if (pttHeld && recording) $("rec").textContent = "Talking… let go of + to send to " + sendTarget; }, 50);
+}, true);
+window.addEventListener("keyup", (e) => {
+  if ((e.code !== "NumpadAdd" && e.code !== "BracketRight") || !pttHeld) return;
+  e.preventDefault();
+  // Linux/Firefox can send release+press pairs while a key is held; only a release that stays released counts.
+  if (pttUpTimer) clearTimeout(pttUpTimer);
+  pttUpTimer = setTimeout(() => {
+    pttUpTimer = null;
+    pttHeld = false;
+    if (recording && rec) { autoSend = true; rec.stop(); }
+  }, 250);
+}, true);
+
+// ---- Real length, speed, and the word-by-word answer ----
+let ansId = 0, ansMarks = [], ansDone = false, ansTotal = 0, ansWords = [], ansPoll = null, ansNow = -1;
+function dur() {
+  if (lobbyItem && lobbyItem.id === ansId && ansDone && ansTotal > 0) return ansTotal;
+  return Number.isFinite(audio.duration) ? audio.duration : 0;
+}
+function showAnswer(id, text) {
+  ansId = id; ansMarks = []; ansDone = false; ansTotal = 0; ansWords = []; ansNow = -1;
+  $("answer").textContent = text;
+  clearInterval(ansPoll);
+  ansPoll = setInterval(pollMarks, 400);
+  pollMarks();
+}
+async function pollMarks() {
+  if (!ansId) return;
+  let m;
+  try { const r = await fetch("/api/queue/" + ansId + "/marks"); if (!r.ok) { clearInterval(ansPoll); return; } m = await r.json(); } catch (e) { return; }
+  ansDone = m.done; ansTotal = m.total_s || 0;
+  if (m.marks.length !== ansMarks.length) { ansMarks = m.marks; renderAnswer(); }
+  if (ansDone) clearInterval(ansPoll);
+  if (!ansDone) $("total").textContent = fmt(ansTotal) + "+";
+}
+function renderAnswer() {
+  const box = $("answer");
+  box.textContent = "";
+  ansWords = [];
+  ansMarks.forEach((mk) => {
+    const words = mk.text.split(/\s+/).filter(Boolean);
+    const chars = words.reduce((a, w) => a + w.length + 1, 0) || 1;
+    let acc = 0;
+    words.forEach((w) => {
+      const s = document.createElement("span");
+      s.className = "w"; s.textContent = w;
+      box.append(s, " ");
+      ansWords.push({ el: s, t: mk.t + mk.d * acc / chars });
+      acc += w.length + 1;
+    });
+  });
+  ansNow = -1;
+}
+function paintWord() {
+  if (!lobbyItem || lobbyItem.id !== ansId || !ansWords.length) return;
+  const t = audio.currentTime;
+  let i = ansWords.length - 1;
+  while (i > 0 && ansWords[i].t > t) i--;
+  if (i === ansNow) return;
+  const from = Math.max(0, Math.min(i, ansNow)), to = Math.max(i, ansNow);
+  for (let k = from; k <= to && k < ansWords.length; k++) { ansWords[k].el.classList.toggle("said", k < i); ansWords[k].el.classList.toggle("now", k === i); }
+  ansNow = i;
+  const el = ansWords[i].el, box = $("answer");
+  if (Date.now() - ansUserScroll > 4000 && (el.offsetTop < box.scrollTop || el.offsetTop > box.scrollTop + box.clientHeight - 30)) box.scrollTop = el.offsetTop - 40;
+}
+let ansUserScroll = 0;
+["wheel", "touchmove", "mousedown", "keydown"].forEach((ev) => $("answer").addEventListener(ev, () => { ansUserScroll = Date.now(); }, { passive: true }));
+audio.addEventListener("timeupdate", paintWord);
+setInterval(() => { if (!audio.paused && !document.hidden) paintWord(); }, 150);
+audio.addEventListener("ended", () => { ansWords.forEach((w) => { w.el.classList.remove("now"); w.el.classList.add("said"); }); });
+function applyRate() {
+  const r = Number($("rate").value) || 1;
+  audio.defaultPlaybackRate = r; audio.playbackRate = r; audio.preservesPitch = true;
+  try { localStorage.setItem("rate", String(r)); } catch (e) {}
+}
+try { const saved = localStorage.getItem("rate"); if (saved) $("rate").value = saved; } catch (e) {}
+$("rate").onchange = applyRate;
+audio.addEventListener("loadedmetadata", applyRate);
+audio.addEventListener("play", applyRate);
+applyRate();
+
+function paintStt(s) {
+  const b = $("sttload");
+  if (!b) return;
+  if (s.stt_ready) { b.textContent = "Whisper: ready"; b.disabled = true; }
+  else if (s.stt_loading) { b.textContent = "Whisper: loading…"; b.disabled = true; }
+  else { b.textContent = s.stt_error ? "Preload Whisper (last try failed)" : "Preload Whisper"; b.disabled = false; b.title = s.stt_error || b.title; }
+}
+async function preloadStt() {
+  try {
+    const r = await (await fetch("/api/stt/preload", { method: "POST" })).json();
+    paintStt(r);
+  } catch (e) {}
+}
+$("sttload").onclick = preloadStt;
+preloadStt();
+window.addEventListener("pagehide", () => {
+  if (navigator.sendBeacon) navigator.sendBeacon("/api/unload?beacon=1", "{}");
+});
+// keep the button state live even while recording
+setInterval(async () => { try { paintStt(await (await fetch("/api/status")).json()); } catch (e) {} }, 2000);
+
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
