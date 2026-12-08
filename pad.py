@@ -1379,6 +1379,27 @@ def _synth_worker() -> None:
         try_log(f"made id={item['id']} first={item['first_s']:.2f}s total={elapsed:.2f}s wav_s={item['wav_s']:.1f}")
 
 
+def mp3_only(text: str, lang: str) -> bytes:
+    """Speech as MP3 for another app to play. Nothing is queued and the page is not told."""
+    text = " ".join(text.split())[:8000]
+    if not text:
+        raise PadError("Nothing to speak.")
+    language = lang_code(lang)
+    sm = _say_mod()
+    voice = VOICE_FOR.get(language, "af_heart")
+    blobs = []
+    for chunk in tts_sentences(text):
+        soft_cool(lambda: False)
+        while (package_c() or 0) >= HOT_C:  # the 100 C guard stays
+            time.sleep(0.5)
+        with TTS_LOCK:
+            result = tts_warm().generate(chunk, tts_embedding(voice), language=language, speed=1.0)
+            _trim()
+        rate = int(result.output_sample_rate) or 24000
+        blobs.append(mp3_bytes(smooth_edges(sm.waveform(result.speeches[0]), rate), rate))
+    return b"".join(blobs)
+
+
 def speak(text: str, lang: str, device: str = "cpu", front: bool = False, wait: bool = False) -> dict:
     """Old JSON shape, plus queued/id/position. Playback is the page's job and waits its turn."""
     del device
@@ -1676,6 +1697,10 @@ class Handler(BaseHTTPRequestHandler):
                     front=bool(payload.get("front")),
                     wait=bool(payload.get("wait")),
                 ))
+                return
+            if parsed.path == "/api/mp3":
+                payload = json.loads(raw.decode("utf-8") or "{}")
+                self._send(200, mp3_only(str(payload.get("text", "")), str(payload.get("lang", "en"))), "audio/mpeg")
                 return
             if parsed.path == "/api/busy":
                 payload = json.loads(raw.decode("utf-8") or "{}")
