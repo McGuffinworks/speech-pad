@@ -21,6 +21,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -30,15 +31,20 @@ from urllib.parse import parse_qs, urlparse
 
 import settings
 
+if os.name == "nt" and not sys.flags.utf8_mode:      # Windows: files and pipes must be UTF-8
+    os.environ["PYTHONUTF8"] = "1"
+    if __name__ == "__main__":
+        raise SystemExit(subprocess.call([sys.executable, *sys.argv]))
+
 HOST = "127.0.0.1"
 PORT = settings.PORT
 HERE = Path(__file__).resolve().parent
 HTML = (HERE / "pad.html").read_text(encoding="utf-8")
 WHISPER = settings.MODELS / "whisper-large-v3-turbo-int8-ov"
-# STT device switch: default NPU. When the NPU is busy (e.g. a batch transcription),
+# STT device switch: the NPU where Linux shows one, else the CPU. When the NPU is busy (e.g. a batch transcription),
 # start the pad with PAD_STT_DEVICE=CPU to fall back to CPU. Turn off later by unsetting it.
 import os as _os
-STT_DEVICE = _os.environ.get("PAD_STT_DEVICE", "NPU").upper()
+STT_DEVICE = _os.environ.get("PAD_STT_DEVICE", "NPU" if _os.path.exists("/dev/accel/accel0") else "CPU").upper()
 
 CACHE = settings.MODELS / ".npucache"
 SAY = HERE / "say.py"
@@ -78,6 +84,16 @@ PROGRESS = ("idle", 0, 0)
 
 class PadError(Exception):
     pass
+
+
+def _end(proc, hard: bool = False) -> None:
+    """Stop a helper process. Windows has no process groups or SIGKILL."""
+    if hasattr(os, "killpg"):
+        os.killpg(proc.pid, signal.SIGKILL if hard else signal.SIGTERM)
+    elif hard:
+        proc.kill()
+    else:
+        proc.terminate()
 
 
 def package_c() -> float | None:
@@ -223,7 +239,7 @@ def decode_audio(blob: bytes):
         detail = proc.stderr.decode("utf-8", errors="replace").strip().splitlines()
         tail = detail[-1][:240] if detail else "ffmpeg produced no audio"
         try:  # debug: keep the last few undecodable blobs for diagnosis
-            Path("/tmp/pad-bad-last.webm").write_bytes(blob)
+            Path(tempfile.gettempdir(), "pad-bad-last.webm").write_bytes(blob)
         except Exception:
             pass
         raise PadError(tail)
@@ -241,7 +257,7 @@ def whisper():
     if free < MIN_FREE_MB:
         raise PadError(f"Only {free} MB of RAM is free. Transcription needs {MIN_FREE_MB} MB.")
     if not WHISPER.is_dir():
-        raise PadError(f"Whisper is not on the Seagate: {WHISPER}")
+        raise PadError(f"Whisper model not found: {WHISPER}")
     import openvino_genai as og
 
     started = time.time()
@@ -270,14 +286,14 @@ def _stop_hear_worker(force: bool = False) -> None:
     if proc is None or proc.poll() is not None:
         return
     try:
-        os.killpg(proc.pid, signal.SIGTERM)
+        _end(proc)
     except (ProcessLookupError, OSError):
         return
     try:
         proc.wait(timeout=3)
     except subprocess.TimeoutExpired:
         try:
-            os.killpg(proc.pid, signal.SIGKILL)
+            _end(proc, hard=True)
         except (ProcessLookupError, OSError):
             pass
         proc.wait(timeout=2)
@@ -471,7 +487,7 @@ def transcribe(blob: bytes, lang: str, start_s: float = 0.0, diar: bool = False,
         if peak < 0.005:
             return {"text": "", "note": "The microphone was silent.", "audio_s": round(seconds, 1)}
         set_hear_audio(seconds)
-        raw_path = Path(f"/tmp/pad-hear-{time.time_ns()}.f32")
+        raw_path = Path(tempfile.gettempdir(), f"pad-hear-{time.time_ns()}.f32")
         raw_path.write_bytes(audio.tobytes())
         del audio
         if not HEAR_IO.acquire(timeout=240):
@@ -747,7 +763,7 @@ def _kill_proc(proc: subprocess.Popen | None) -> None:
     if proc is None or proc.poll() is not None:
         return
     try:
-        os.killpg(proc.pid, signal.SIGKILL)
+        _end(proc, hard=True)
     except (ProcessLookupError, OSError):
         pass
 
@@ -829,7 +845,7 @@ def speak_subprocess(text: str, lang: str, device: str = "cpu") -> dict:
         SPEAK_PROC = None
     _kill_proc(old)
 
-    path = Path(f"/tmp/speech-pad-{gen}.txt")
+    path = Path(tempfile.gettempdir(), f"speech-pad-{gen}.txt")
     path.write_text(text + "\n", encoding="utf-8")
     wav = PROOF / f"{time.strftime('%Y%m%d-%H%M%S')}-{language}-stream.wav"
     set_mark(words, time.time())
@@ -1025,7 +1041,7 @@ def tts_warm():
     if TTS_PIPE is None:
         sm = _say_mod()
         started = time.time()
-        TTS_PIPE = sm.open_pipeline("CPU", threads=TTS_THREADS, core_type="ECORE_ONLY")
+        TTS_PIPE = sm.open_pipeline("CPU", threads=TTS_THREADS, core_type="ECORE_ONLY" if sys.platform == "linux" else None)
         print(f"kokoro warm on CPU (E-cores) in {time.time() - started:.1f}s", file=sys.stderr, flush=True)
     return TTS_PIPE
 

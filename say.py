@@ -12,6 +12,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -103,14 +104,14 @@ def stop_playback() -> None:
     if pid == os.getpid():
         return
     try:
-        os.killpg(pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pass
+        getattr(os, "killpg", os.kill)(pid, signal.SIGTERM)
     except PermissionError:
         try:
             os.kill(pid, signal.SIGTERM)
-        except ProcessLookupError:
+        except OSError:
             pass
+    except OSError:                          # already gone
+        pass
     PID_PATH.unlink(missing_ok=True)
 
 
@@ -356,12 +357,21 @@ def write_wav(path: Path, audio: np.ndarray, rate: int) -> None:
         handle.writeframes(pcm.tobytes())
 
 
+def player(path: Path) -> list:
+    """The command that plays one WAV file on this system."""
+    if sys.platform == "darwin":
+        return ["afplay", str(path)]
+    if os.name == "nt":
+        return [sys.executable, "-c", "import sys, winsound; winsound.PlaySound(sys.argv[1], winsound.SND_FILENAME)", str(path)]
+    return [shutil.which("pw-play") or "aplay", str(path)]
+
+
 def play_queue(audio_queue: queue.Queue[Path | None], stop: threading.Event) -> None:
     while not stop.is_set():
         item = audio_queue.get()
         if item is None or stop.is_set():
             break
-        proc = subprocess.Popen(["pw-play", str(item)])
+        proc = subprocess.Popen(player(item))
         while proc.poll() is None:
             if stop.is_set():
                 proc.terminate()
@@ -532,7 +542,7 @@ def speak(text: str, device: str, voice: str, language: str, speed: float, play:
     if free_mb() < MIN_FREE_MB:
         raise SystemExit(f"Only {free_mb()} MB of RAM is free. Speech needs {MIN_FREE_MB} MB.")
     if not (MODEL_DIR / "openvino_model.xml").is_file():
-        raise SystemExit(f"Kokoro model is not on the Seagate yet: {MODEL_DIR}")
+        raise SystemExit(f"Kokoro model not found: {MODEL_DIR}")
 
     pipe = None
     used = None

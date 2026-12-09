@@ -13,6 +13,9 @@ Your words are heard on your computer, but the AI agent you talk to may send the
 
 ## Set it up
 
+Windows (64-bit) or a Mac with an Apple chip: install Python and `ffmpeg`, then double-click `start-windows.bat` or
+`start-mac.command`. It asks before downloading about 1 GB of voice models. Not yet tried on a real Windows computer or Mac.
+
 Open this folder in an AI coding agent that can run commands and paste:
 
 > Read SETUP-WITH-AI.md and fit this speech pad to my computer. Ask me before you download or install anything.

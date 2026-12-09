@@ -1,0 +1,5 @@
+numpy
+openvino==2026.4.1
+openvino-genai==2026.4.1.0
+openvino-tokenizers==2026.4.1.0
+huggingface_hub

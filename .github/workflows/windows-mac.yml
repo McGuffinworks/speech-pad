@@ -1,0 +1,31 @@
+name: Windows and Mac check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  roundtrip:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: ffmpeg (Mac)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg
+      - run: pip install -r requirements.txt
+      - name: voice models
+        shell: bash
+        run: |
+          for m in whisper-large-v3-turbo-int8-ov Kokoro-82M-int8-ov; do
+            python -c "import sys; from huggingface_hub import snapshot_download as get; get('OpenVINO/' + sys.argv[1], local_dir='models/' + sys.argv[1])" "$m"
+          done
+      - run: python ci/roundtrip.py

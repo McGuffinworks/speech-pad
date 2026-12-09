@@ -18,6 +18,18 @@ Built on one Linux laptop with an Intel NPU. **Port** it to this machine, then *
 
 *Done when* the user says a sentence, their agent answers it, and they hear the answer. Write the seconds each part took to `MACHINE.md`.
 
+## macOS and Windows
+
+The engines (OpenVINO, Apache-2.0) ship for Windows 64-bit and Apple-chip Macs, so try this **before porting anything**:
+
+- Windows: install Python and `ffmpeg`, then double-click `start-windows.bat`.
+- Mac (M1 or newer): install Python and `ffmpeg`, then double-click `start-mac.command`.
+
+Both ask before downloading packages (`requirements.txt`) and the two voice models (about 1 GB).
+`python ci/roundtrip.py` proves speaking and hearing work. Hearing runs on the CPU unless `PAD_STT_DEVICE` says otherwise.
+Intel Macs are not supported by these engines: port to whisper.cpp there. Temperature readings are Linux only, so the
+heat guard does nothing on Windows and Mac: tell the user.
+
 ## What trips people up
 
 - Paths and the port come from `settings.py` (`SPEECHPAD_HOME`, `SPEECHPAD_MODELS`, `SPEECHPAD_PORT`).
